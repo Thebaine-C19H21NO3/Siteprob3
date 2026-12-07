@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Архив</title>
+<style>
+  :root {
+    -webkit-tap-highlight-color: transparent;
+    --bg-dark: #262626;
+    --line-white: #dcdcdc;
+    --line-muted: rgba(220, 220, 220, 0.55);
+    --accent-blue: #4c8bf5;
+    --accent-blue-glow: rgba(76, 139, 245, 0.4);
+    --text-main: #f2f2f2;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg-dark);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: var(--text-main);
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    perspective: 1200px;
+  }
+
+  /* Внешняя рамка */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .top-bar {
+    position: fixed;
+    top: 26px;
+    left: 28px;
+    right: 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 110;
+    pointer-events: none;
+  }
+
+  .nav-controls {
+    display: flex;
+    gap: 12px;
+  }
+
+  .nav-btn {
+    padding: 7px 14px;
+    background: var(--bg-dark);
+    color: var(--line-white);
+    border: 1px solid var(--line-white);
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .nav-btn.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .nav-btn:hover {
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+  }
+
+  .hover-caption {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent-blue);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .hover-caption.visible {
+    opacity: 1;
+  }
+
+    /* ================= ЭКРАН 1: СЕТКА 3x3 ================= */
+  .grid-stage {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 468px;
+    height: 468px;
+    display: grid;
+    grid-template-columns: repeat(3, 136px);
+    grid-template-rows: repeat(3, 136px);
+    gap: 30px;
+    place-items: center;
+    transition: opacity 0.4s ease;
+  }
+
+  .grid-stage.fade-out {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .center-slot {
+    grid-column: 2;
+    grid-row: 2;
+    width: 136px;
+    height: 136px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    z-index: 2;
+  }
+
+  .center-star-svg {
+    width: 176px;
+    height: 176px;
+    overflow: visible;
+    display: block;
+  }
+
+  /* Чистые тёмные кубы с белой обводкой */
+  .cube-item {
+    position: relative;
+    width: 136px;
+    height: 136px;
+    background-color: var(--bg-dark);
+    border: 1px solid var(--line-white);
+    cursor: pointer;
+    z-index: 5;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .cube-item::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: var(--bg-dark);
+    border: 1px solid var(--line-muted);
+    z-index: -1;
+    transition: border-color 0.2s ease;
+  }
+
+  .cube-pos-1::after { transform: translate(7px, 7px); }
+  .cube-pos-2::after { transform: translate(0px, 7px); }
+  .cube-pos-3::after { transform: translate(-7px, 7px); }
+  .cube-pos-4::after { transform: translate(-7px, 0px); }
+  .cube-pos-5::after { transform: translate(-7px, -7px); }
+  .cube-pos-6::after { transform: translate(0px, -7px); }
+  .cube-pos-7::after { transform: translate(7px, -7px); }
+  .cube-pos-8::after { transform: translate(7px, 0px); }
+
+  .cube-item:hover {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 18px var(--accent-blue-glow);
+  }
+
+  .cube-item:hover::after {
+    border-color: var(--accent-blue);
+  }
+
+  .cube-item.dimmed {
+    opacity: 0.12;
+    pointer-events: none;
+  }
+
+  .cube-item.moving-to-center {
+    z-index: 20;
+    border-color: var(--accent-blue);
+  }
+
+  /* ================= ЭКРАН 2: ОТКРЫТЫЙ ЯЩИК СО СТОПКАМИ ================= */
+  .box-stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    z-index: 30;
+  }
+
+  .box-stage.active {
+    pointer-events: auto;
+    opacity: 1;
+  }
+
+  .hero-cube-wrapper {
+    position: relative;
+    width: 450px;
+    height: 450px;
+    transform-style: preserve-3d;
+    transform: scale(0.3);
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .hero-cube-wrapper.zoomed {
+    transform: scale(1);
+  }
+
+  .hero-front {
+    position: absolute;
+    inset: 0;
+    background: var(--bg-dark);
+    border: 2px solid var(--line-white);
+    backface-visibility: hidden;
+    transform-origin: bottom center;
+    transition: transform 0.75s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.6s ease;
+    z-index: 10;
+  }
+
+  .hero-cube-wrapper.tilted .hero-front {
+    transform: rotateX(-55deg) translateY(70px);
+  }
+
+  .hero-cube-wrapper.laid-flat .hero-front {
+    transform: rotateX(-90deg) translateY(160px);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .box-interior {
+    position: absolute;
+    inset: 0;
+    background: #222222;
+    border: 4px solid #efefef;
+    box-shadow: 0 0 0 1px #777, 0 25px 60px rgba(0, 0, 0, 0.75);
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    opacity: 0;
+    transform: scale(0.94);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .hero-cube-wrapper.tilted .box-interior,
+  .hero-cube-wrapper.laid-flat .box-interior {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .paper-stack {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    background-color: #242424;
+    background-image: repeating-linear-gradient(
+      180deg,
+      #4c8bf5 0px,
+      #4c8bf5 1px,
+      transparent 1px,
+      transparent 4.5px
+    );
+    border: 1px solid #4c8bf5;
+    cursor: pointer;
+    transition: transform 0.22s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.22s ease, border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .paper-stack::before,
+  .paper-stack::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    border-top: 1px solid #4c8bf5;
+    border-bottom: 1px solid #4c8bf5;
+    pointer-events: none;
+  }
+
+  .paper-stack::before {
+    left: 0;
+    border-right: 1px solid rgba(76, 139, 245, 0.65);
+    transform: skewY(18deg);
+  }
+
+  .paper-stack::after {
+    right: 0;
+    border-left: 1px solid rgba(76, 139, 245, 0.65);
+    transform: skewY(-18deg);
+  }
+
+  .paper-stack:hover {
+    transform: translateY(-7px) scale(1.015);
+    background-color: #2c3340;
+    border-color: #ffffff;
+    box-shadow: 0 8px 18px rgba(76, 139, 245, 0.5);
+    z-index: 15;
+  }
+
+  /* ================= ЭКРАН 3: 3 ЛИСТА ================= */
+  .sheets-stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 24px;
+    padding: 40px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    z-index: 50;
+  }
+
+  .sheets-stage.active {
+    pointer-events: auto;
+    opacity: 1;
+  }
+
+  .doc-sheet {
+    position: relative;
+    width: 310px;
+    height: 460px;
+    background: #222222;
+    border: 1px solid var(--line-white);
+    padding: 32px 28px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+  }
+
+  .doc-sheet::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--accent-blue);
+  }
+
+  .doc-sheet.sheet-1 { transform: translateX(334px) rotate(-1.5deg); z-index: 1; }
+  .doc-sheet.sheet-2 { transform: translateX(0) rotate(0deg); z-index: 3; }
+  .doc-sheet.sheet-3 { transform: translateX(-334px) rotate(1.5deg); z-index: 2; }
+
+  .sheets-stage.spread .doc-sheet.sheet-1,
+  .sheets-stage.spread .doc-sheet.sheet-2,
+  .sheets-stage.spread .doc-sheet.sheet-3 {
+    transform: translateX(0) rotate(0deg);
+  }
+
+  .doc-sheet h3 {
+    font-size: 18px;
+    font-weight: 500;
+    color: #ffffff;
+    border-bottom: 1px solid rgba(76, 139, 245, 0.45);
+    padding-bottom: 10px;
+  }
+
+  .doc-sheet p {
+    font-size: 15px;
+    line-height: 1.6;
+    color: #cccccc;
+  }
+
+  .sheet-number {
+    position: absolute;
+    bottom: 16px;
+    right: 20px;
+    font-size: 12px;
+    color: var(--accent-blue);
+    letter-spacing: 1px;
+  }
+    /* ================= АДАПТАЦИЯ ПОД ТЕЛЕФОНЫ ================= */
+  @media (max-width: 768px) {
+    body::before {
+      inset: 8px;
+    }
+
+    .top-bar {
+      top: 16px;
+      left: 16px;
+      right: 16px;
+    }
+
+    .nav-btn {
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+
+    /* Уменьшаем сетку 3x3 под ширину экрана телефона */
+    .grid-stage {
+      width: min(90vw, 340px);
+      height: min(90vw, 340px);
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .center-slot,
+    .cube-item {
+      width: 100%;
+      height: 100%;
+    }
+
+    .center-star-svg {
+      width: 125%;
+      height: 125%;
+    }
+
+    /* Чуть уменьшаем 3D-сдвиг граней на маленьких кубах */
+    .cube-pos-1::after { transform: translate(4px, 4px); }
+    .cube-pos-2::after { transform: translate(0px, 4px); }
+    .cube-pos-3::after { transform: translate(-4px, 4px); }
+    .cube-pos-4::after { transform: translate(-4px, 0px); }
+    .cube-pos-5::after { transform: translate(-4px, -4px); }
+    .cube-pos-6::after { transform: translate(0px, -4px); }
+    .cube-pos-7::after { transform: translate(4px, -4px); }
+    .cube-pos-8::after { transform: translate(4px, 0px); }
+
+    /* Открытый ящик со стопками под ширину смартфона */
+    .hero-cube-wrapper {
+      width: min(88vw, 360px);
+      height: min(88vw, 360px);
+    }
+
+    /* 3 листа выстраиваются вертикально и прокручиваются пальцем */
+    .sheets-stage {
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      overflow-y: auto;
+      padding: 72px 16px 32px 16px;
+      gap: 16px;
+    }
+
+    .doc-sheet {
+      width: 100%;
+      max-width: 340px;
+      min-height: 220px;
+      height: auto;
+      flex-shrink: 0;
+    }
+
+    /* На телефоне стопка разъезжается по вертикали */
+    .doc-sheet.sheet-1 { transform: translateY(236px) rotate(-1.5deg); }
+    .doc-sheet.sheet-2 { transform: translateY(0) rotate(0deg); }
+    .doc-sheet.sheet-3 { transform: translateY(-236px) rotate(1.5deg); }
+
+    .sheets-stage.spread .doc-sheet.sheet-1,
+    .sheets-stage.spread .doc-sheet.sheet-2,
+    .sheets-stage.spread .doc-sheet.sheet-3 {
+      transform: translateY(0) rotate(0deg);
+    }
+  }
+</style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="nav-controls">
+      <button class="nav-btn" id="btnToCubes" onclick="resetToCubes()">← К кубам</button>
+      <button class="nav-btn" id="btnToStacks" onclick="backToStacks()">← К стопкам</button>
+    </div>
+    <div class="hover-caption" id="hoverCaption"></div>
+  </div>
+
+  <!-- Сцена 1: 8 кубов и цельная 4-лучевая звезда в центре -->
+  <div class="grid-stage" id="gridStage">
+    <div class="center-slot" id="centerSlot">
+      <svg class="center-star-svg" viewBox="-100 -100 200 200">
+        <!-- Синяя основа всей звезды -->
+        <path d="M0,-96 L15,-15 L96,0 L15,15 L0,96 L-15,15 L-96,0 L-15,-15 Z" fill="#4c8bf5"/>
+        <!-- Белые половинки лучей -->
+        <path d="M0,-96 L15,-15 L0,0 Z M96,0 L15,15 L0,0 Z M0,96 L-15,15 L0,0 Z M-96,0 L-15,-15 L0,0 Z" fill="#f0f0f0"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="box-stage" id="boxStage">
+    <div class="hero-cube-wrapper" id="heroCube">
+      <div class="hero-front"></div>
+      <div class="box-interior" id="boxInterior"></div>
+    </div>
+  </div>
+
+    <div class="sheets-stage" id="sheetsStage">
+    <div class="doc-sheet sheet-1">
+      <h3 id="sheet1Title">Лист 01</h3>
+      <p id="sheet1Text">Содержимое первого листа.</p>
+      <span class="sheet-number">01 / 03</span>
+    </div>
+    <div class="doc-sheet sheet-2">
+      <h3 id="sheet2Title">Лист 02</h3>
+      <p id="sheet2Text">Содержимое второго листа.</p>
+      <span class="sheet-number">02 / 03</span>
+    </div>
+    <div class="doc-sheet sheet-3">
+      <h3 id="sheet3Title">Лист 03</h3>
+      <p id="sheet3Text">Содержимое третьего листа.</p>
+      <span class="sheet-number">03 / 03</span>
+    </div>
+  </div>
+
+  <script>
+    const cubesData = [];
+    const positions = [
+      { col: 1, row: 1, posClass: 'cube-pos-1' },
+      { col: 2, row: 1, posClass: 'cube-pos-2' },
+      { col: 3, row: 1, posClass: 'cube-pos-3' },
+      { col: 3, row: 2, posClass: 'cube-pos-4' },
+      { col: 3, row: 3, posClass: 'cube-pos-5' },
+      { col: 2, row: 3, posClass: 'cube-pos-6' },
+      { col: 1, row: 3, posClass: 'cube-pos-7' },
+      { col: 1, row: 2, posClass: 'cube-pos-8' }
+    ];
+
+    for (let i = 0; i < 8; i++) {
+      const num = i + 1;
+      const formattedNum = num < 10 ? '0' + num : '' + num;
+      const stacksList = [];
+
+      for (let s = 1; s <= 10; s++) {
+        const stackNum = s < 10 ? '0' + s : '' + s;
+        stacksList.push({
+          label: 'Архив ' + formattedNum + ' / Стопка ' + stackNum,
+          sheets: [
+            {
+              title: 'Раздел ' + formattedNum + ' · Лист 01',
+              text: 'Первый лист ' + stackNum + '.'
+            },
+            {
+              title: 'Раздел ' + formattedNum + ' · Лист 02',
+              text: 'Второй лист.'
+            },
+            {
+              title: 'Раздел ' + formattedNum + ' · Лист 03',
+              text: 'Третий лист.'
+            }
+          ]
+        });
+      }
+
+      cubesData.push({
+        title: 'Архивный блок ' + formattedNum,
+        gridPos: positions[i],
+        stacks: stacksList
+      });
+    }
+
+    const gridStage = document.getElementById('gridStage');
+    const centerSlot = document.getElementById('centerSlot');
+    const boxStage = document.getElementById('boxStage');
+    const heroCube = document.getElementById('heroCube');
+    const boxInterior = document.getElementById('boxInterior');
+    const sheetsStage = document.getElementById('sheetsStage');
+    const btnToCubes = document.getElementById('btnToCubes');
+    const btnToStacks = document.getElementById('btnToStacks');
+    const hoverCaption = document.getElementById('hoverCaption');
+
+    function showCaption(text) {
+      hoverCaption.textContent = text;
+      hoverCaption.classList.add('visible');
+    }
+
+    function hideCaption() {
+      hoverCaption.classList.remove('visible');
+    }
+
+    cubesData.forEach(function(cube) {
+      const el = document.createElement('div');
+      el.className = 'cube-item ' + cube.gridPos.posClass;
+      el.style.gridColumn = cube.gridPos.col;
+      el.style.gridRow = cube.gridPos.row;
+
+      el.addEventListener('mouseenter', function() {
+        showCaption(cube.title);
+      });
+      el.addEventListener('mouseleave', hideCaption);
+      el.addEventListener('click', function() {
+        hideCaption();
+        selectCube(cube, el);
+      });
+
+      gridStage.appendChild(el);
+    });
+
+    function selectCube(cube, el) {
+      const allCubes = document.querySelectorAll('.cube-item');
+      const cubeRect = el.getBoundingClientRect();
+      const centerRect = centerSlot.getBoundingClientRect();
+      const dx = (centerRect.left + centerRect.width / 2) - (cubeRect.left + cubeRect.width / 2);
+      const dy = (centerRect.top + centerRect.height / 2) - (cubeRect.top + cubeRect.height / 2);
+
+      allCubes.forEach(function(item) {
+        if (item !== el) item.classList.add('dimmed');
+      });
+
+      el.classList.add('moving-to-center');
+      el.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+
+      renderStacks(cube.stacks);
+
+      setTimeout(function() {
+        gridStage.classList.add('fade-out');
+        boxStage.classList.add('active');
+        requestAnimationFrame(function() {
+          heroCube.classList.add('zoomed');
+        });
+      }, 550);
+
+      setTimeout(function() {
+        heroCube.classList.add('tilted');
+      }, 1250);
+
+      setTimeout(function() {
+        heroCube.classList.add('laid-flat');
+        btnToCubes.classList.add('visible');
+      }, 1850);
+    }
+
+    function renderStacks(stacks) {
+      boxInterior.innerHTML = '';
+      stacks.forEach(function(stack) {
+        const stackEl = document.createElement('div');
+        stackEl.className = 'paper-stack';
+
+        stackEl.addEventListener('mouseenter', function() {
+          showCaption(stack.label);
+        });
+        stackEl.addEventListener('mouseleave', hideCaption);
+        stackEl.addEventListener('click', function() {
+          hideCaption();
+          openStack(stack);
+        });
+
+        boxInterior.appendChild(stackEl);
+      });
+    }
+
+    function openStack(stack) {
+      document.getElementById('sheet1Title').textContent = stack.sheets[0].title;
+      document.getElementById('sheet1Text').textContent = stack.sheets[0].text;
+      document.getElementById('sheet2Title').textContent = stack.sheets[1].title;
+      document.getElementById('sheet2Text').textContent = stack.sheets[1].text;
+      document.getElementById('sheet3Title').textContent = stack.sheets[2].title;
+      document.getElementById('sheet3Text').textContent = stack.sheets[2].text;
+
+      boxStage.classList.remove('active');
+      btnToCubes.classList.remove('visible');
+
+      sheetsStage.classList.add('active');
+      btnToStacks.classList.add('visible');
+
+      setTimeout(function() {
+        sheetsStage.classList.add('spread');
+      }, 400);
+    }
+
+    function backToStacks() {
+      sheetsStage.classList.remove('spread');
+      setTimeout(function() {
+        sheetsStage.classList.remove('active');
+        btnToStacks.classList.remove('visible');
+        boxStage.classList.add('active');
+        btnToCubes.classList.add('visible');
+      }, 450);
+    }
+
+    function resetToCubes() {
+      sheetsStage.classList.remove('spread', 'active');
+      btnToStacks.classList.remove('visible');
+      btnToCubes.classList.remove('visible');
+
+      heroCube.classList.remove('laid-flat', 'tilted', 'zoomed');
+      boxStage.classList.remove('active');
+
+      setTimeout(function() {
+        gridStage.classList.remove('fade-out');
+        document.querySelectorAll('.cube-item').forEach(function(item) {
+          item.classList.remove('dimmed', 'moving-to-center');
+          item.style.transform = '';
+        });
+      }, 250);
+    }
+  </script>
+</body>
+</html>
